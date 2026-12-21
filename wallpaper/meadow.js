@@ -101,11 +101,6 @@ void main(){
   vec2 cell=cells[kind];
   float len=kind==0?.56:(kind==1?1.48:3.35);
   int worldRow=int(cell.x)+row;
-  if(movieLoop){
-    int count=ivec3(${rowsPerLoop.join(',')})[kind];
-    worldRow=worldRow%count;
-    len=loopDistance/float(count);
-  }
   uint seed=hash(uint(worldRow)*317u+uint(id%perRow)*7079u+uint(kind)*104729u);
   float z=(float(row)-cell.y+rnd(seed))*len;
   float side=rnd(seed+1u);
@@ -142,7 +137,7 @@ void main(){
   }
   float alt=terrain(p);
   float sx=a.x-.5, sy=a.y;
-  float windPhase=movieLoop?clockTime*3.141592654:clockTime*3.;
+  float windPhase=clockTime*3.;
   float sway=shortGrass?.085*sin(windPhase+float(seed%50u)):.012*breeze;
   vec3 point=relativePoint(p,alt);
   vec2 right=normalize(vec2(point.z,-point.x));

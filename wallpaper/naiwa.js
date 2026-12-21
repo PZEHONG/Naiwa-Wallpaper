@@ -2,8 +2,8 @@
 
 // Read the locally embedded gliding pose. All six primitives share one
 // draw call. The source viewer cancels the root yaw to face the model forward.
-function makeFlierMesh(gl) {
-  const raw = atob(naiwaGLB);
+function makeFlierMesh(gl,source) {
+  const raw = atob(source);
   const bytes = new Uint8Array(raw.length);
   for (let i=0; i<raw.length; ++i) bytes[i]=raw.charCodeAt(i);
   const header = new DataView(bytes.buffer);
@@ -88,20 +88,33 @@ flat out vec3 surfaceData;
 
 vec3 orient(vec3 v){
   // A bank about the frog's own head-to-toe axis comes before camera pitch.
-  v.xz=spin(3.14159265+roll+rollBody+.045*wing)*v.xz;
-  v.yz=spin(-.56-.035*beat-.109*dive+.067*recovery)*v.yz;
-  v.xy=spin(-.267-yaw+.032*wing+.078*glide-.19*dive)*v.xy;
+  v.xz=spin(bodyTwist)*v.xz;
+  v.yz=spin(bodyLean)*v.yz;
+  v.xy=spin(bodyTilt)*v.xy;
   v.yz=spin(pitch)*v.yz;
   return v;
 }
 void main(){
-  // Retain the original GazeX and GazeY morphs.
+  // The folded pose also carries the sculpted BellyPress morph.
   vec2 weights=material.x>2.5 ? vec2(.29*wing-.31*look,.21*beat+.15*look)
-                             : vec2(0.);
+                             : vec2(press,0.);
   vec3 pos=a+weights.x*deltaA+weights.y*deltaB;
   vec3 n=restNormal+weights.x*normalA+weights.y*normalB;
+  // Part the existing lips around the sculpted mouth cavity. Taper the
+  // displacement into the cheeks and chin so it follows the head in 3D.
+  if(folded>.5&&a.y>3.82&&a.z>.25){
+    float edge=1.-smoothstep(.045,.212,abs(a.x));
+    float chin=smoothstep(3.83,4.49,a.y)*(1.-smoothstep(4.54,4.68,a.y));
+    float open=(.10+.164*press)*laugh;
+    float lip=smoothstep(4.516,4.534,a.y);
+    pos.y+=chin*(open*edge*(lip-.83)+laugh*.044*smoothstep(.05,.21,abs(a.x))*(1.-smoothstep(.21,.35,abs(a.x))));
+    pos.x*=1.+.27*chin*laugh*(1.-smoothstep(.17,.40,abs(a.x)));
+    if(material.x<.5||material.x>2.5){
+      pos.y=4.75+(pos.y-4.75)*(1.-.40*press);
+    }
+  }
   float side=sign(pos.x);
-  float reach=smoothstep(1.04,1.74,abs(pos.x))*smoothstep(2.35,2.76,pos.y);
+  float reach=(1.-folded)*smoothstep(1.04,1.74,abs(pos.x))*smoothstep(2.35,2.76,pos.y);
   float sweep=side*reach*(.100+.054*wing-.49*dive+.043*beat+.09*recovery);
   float rise=reach*(side*(.025+.081*beat-.18*dive)+.068*stride);
   vec2 shoulder=vec2(.97*side,3.25);
@@ -110,7 +123,7 @@ void main(){
   pos.xz=vec2(shoulder.x,0.)+spin(rise)*(pos.xz-vec2(shoulder.x,0.));
   n.xz=spin(rise)*n.xz;
   float leg=(1.-smoothstep(.74,1.54,pos.y))*smoothstep(.03,.49,abs(pos.x));
-  float kick=leg*(side*(-.275+.13*stride)+.063*beat-.06);
+  float kick=leg*(side*(-.275+.13*stride)+.063*beat-.06+folded*(.29*side+.36*bob));
   pos.yz=vec2(1.26,0.)+spin(kick)*(pos.yz-vec2(1.26,0.));
   n.yz=spin(kick)*n.yz;
   float splay=side*leg*(.041+.058*wing);
@@ -128,10 +141,7 @@ void main(){
   p.yz=spin(-pitch)*p.yz;
   p.xy=spin(-bank*.91)*p.xy;
   float perspective=1.-.055*p.z;
-  float fit=min(1.,aspect*1.27);
-  vec2 center=vec2(-.318*smoothstep(.74,1.62,aspect)+drift*fit,-.008+lift);
-  float scale=(.108+.002*beat-.008*glide-.009*dive+.004*recovery)*fit;
-  gl_Position=vec4(2.*(center*perspective+scale*p.xy)/vec2(aspect,1.),-p.z*.23,perspective);
+  gl_Position=vec4(2.*(center*perspective+bodyScale*p.xy)/vec2(aspect,1.),-p.z*.23,perspective);
 #endif
 }
 `;
@@ -181,11 +191,12 @@ void main(){
   // The sky lights the shaded rim as the frog goes over the crest.
   rgb+=vec3(.13,.16,.19)*pow(1.-sat(dot(n,v)),3.2)*sat(.35+.65*n.z);
   rgb+=vec3(.12,.085,.024)*pow(sat(dot(n,normalize(v+rimDir))),16.);
+  if(surfaceData.x==2.&&folded>.5)rgb=vec3(.075,.008,.006);
   color=vec4(srgb(rgb),1.);
 }
 `;
 function createFlier(gl,pipeline) {
-  const mesh=makeFlierMesh(gl);
+  const poses=[makeFlierMesh(gl,naiwaGLB),makeFlierMesh(gl,bellyGLB)];
   const shadow=pipeline('#define LIGHT_PASS\n'+flierVertex,silhouetteFragment);
   const surface=pipeline(flierVertex,flierFragment);
   const framebuffer=gl.createFramebuffer();
@@ -217,12 +228,12 @@ function createFlier(gl,pipeline) {
       gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer);
       gl.viewport(0,0,size,size);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-      shadow(data,mesh);
+      shadow(data,poses[data.folded]);
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       gl.activeTexture(gl.TEXTURE2);
       gl.generateMipmap(gl.TEXTURE_2D);
       gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
     },
-    draw(data){surface(data,mesh);}
+    draw(data){surface(data,poses[data.folded]);}
   };
 }

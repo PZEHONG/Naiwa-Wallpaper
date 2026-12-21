@@ -1,41 +1,53 @@
-# 奶蛙 · 星火俯冲
+# 奶蛙 · 自由飞行 2.0
 
-奶蛙贴着草坡滑翔，跃起、翻转两圈，手脚划出橙金色的星火，再掠过山谷。整段飞行每 10 秒循环一次。镜头、地形和动作由 WebGL 2 实时绘制，循环时无需重启播放器。
+奶蛙在山谷里自由滑翔。按下快捷键，或带着鼠标快速向下一划，它就转身捧腹大笑，拖着星火落下，再展臂飞回去。平时不播放声音。
 
-![奶蛙掠过山谷，翻转俯冲后拖出星火](docs/flight.webp)
+**[下载 Windows x64 便携版](https://github.com/PZEHONG/Naiwa-Wallpaper/releases/download/v2.0.0/Naiwa-Wallpaper.zip)**　·　[发布说明](https://github.com/PZEHONG/Naiwa-Wallpaper/releases/tag/v2.0.0)　·　[旧版 Lively 壁纸](https://github.com/PZEHONG/Naiwa-Wallpaper/releases/tag/v1.0.0)
 
-## 一句话让 Agent 安装
+![奶蛙从自由滑翔转向镜头，捧腹大笑后拖着星火飞回山谷](docs/interactive.webp)
 
-把下面这句话发给能操作你电脑的 AI Agent。
+## 开始飞行
 
-> 请按 https://github.com/PZEHONG/Naiwa-Wallpaper/blob/main/AGENTS.md 在我的 Windows 电脑上安装并启用奶蛙动态壁纸，缺少 Lively Wallpaper 时用 WinGet 安装，最后验证主屏已经生效。
+1. 完整解压下载包，双击 **Naiwa.exe**。程序在 Windows 主屏的桌面图标下方运行，支持离线使用，不需要 Lively Wallpaper。
+2. 在任务栏通知区域找到黄色奶蛙图标。双击图标可触发大笑，右键可切换模式、静音、暂停或退出。
+3. 按 **Ctrl + Alt + F** 开启跟随，奶蛙会平滑地追向鼠标。想让它下坠，在主屏上用约 0.3 秒向下划过三分之一屏。再次按同一组合键回到自由飞行。
 
-安装脚本会将壁纸放进当前用户的 Lively 图库。安装完成后可以离线使用。想换回原来的壁纸，在 Lively 图库中选中它即可。
-
-## 自己安装
-
-1. 在 Windows 10 或 11 上安装并打开 [Lively Wallpaper](https://github.com/lively-community/lively/releases/latest)。
-2. 下载 [Naiwa-Wallpaper.zip](https://github.com/PZEHONG/Naiwa-Wallpaper/releases/latest/download/Naiwa-Wallpaper.zip)，把整个 ZIP 拖进 Lively 窗口。
-3. 在图库中选择 **奶蛙 · 星火俯冲 · 连续飞行**。
-
-想先看效果，可以下载并解压[仓库源码](https://github.com/PZEHONG/Naiwa-Wallpaper/archive/refs/heads/main.zip)，用支持 WebGL 2 的浏览器打开 `wallpaper/index.html`。预览动图经过压缩，桌面版会根据窗口尺寸实时渲染，最高支持 3840 × 2160。
-
-## 调整飞行效果
-
-| 想调整的内容 | 对应文件 |
+| 全局快捷键 | 功能 |
 | --- | --- |
-| 升高、俯冲、转体的节奏与跟拍视角 | [flight.js](wallpaper/flight.js) 中的 `viewAt` |
-| 山脊、河谷、光照与草木分布 | [landscape.js](wallpaper/landscape.js) 和 [meadow.js](wallpaper/meadow.js) |
-| 奶蛙的展臂、蹬腿和投影 | [naiwa.js](wallpaper/naiwa.js) |
-| 四肢的火星轨迹和草坡的运动模糊 | [wake.js](wallpaper/wake.js) |
+| Ctrl + Alt + F | 切换鼠标跟随和自由飞行 |
+| Ctrl + Alt + D | 触发一次下坠大笑，约 5 秒后恢复飞行 |
+| Ctrl + Alt + S | 切换静音，静音时仍会做动作 |
+| Ctrl + Alt + P | 暂停或继续画面和声音 |
 
-调试时在浏览器地址末尾加上 `?frame=6.3`，可以定格在俯冲中段。修改动作时，同步检查 `wake.js` 中的 `jointOnScreen`，让星火跟住手脚。
+动作播放期间重复触发不会叠加笑声。跟随和静音偏好保存在 `%LOCALAPPDATA%\NaiwaWallpaper\settings.txt`。右键托盘图标退出后即可恢复原桌面，程序不会设置开机自启。
+
+## 环境与排查
+
+- 支持 Windows 10 / 11 x64，需要 WebGL 2 和 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。请保留解压后的 DLL 和 `wallpaper` 文件夹。
+- 如果其他动态壁纸正在运行，建议先暂停，避免画面遮挡或重复占用显卡。托盘菜单会标出被占用的快捷键，仍可点菜单执行动作。
+- 若无法挂载到桌面，程序会打开预览窗口。也可以运行 `Naiwa.exe --preview` 或用浏览器打开 `wallpaper/index.html`。在预览中按 F 跟随、空格或单击下坠、M 静音、P 暂停。浏览器可能需要先点击画面才允许发声。
+- 如需 Agent 代为安装，可提供[安装指引](AGENTS.md)。原版 Lively 用户可以保留旧版，两版安装目录相互独立。
+
+## 从源码构建和测试
+
+在仓库根目录使用 Windows PowerShell。首次构建从 NuGet 下载并校验指定版本的 WebView2 SDK，使用系统 .NET Framework 编译器，不需要安装 Node.js 或 Visual Studio。
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1
+.\dist\Naiwa-Wallpaper\Naiwa.exe
+```
+
+便携包生成在 `dist\Naiwa-Wallpaper.zip`。也可以运行 `install.ps1` 构建并启动，或加 `-Check` 静音自检后退出。自检前先退出已运行的奶蛙，日志位于 `%LOCALAPPDATA%\NaiwaWallpaper\check.log`。
+
+[桌面宿主](desktop/Naiwa.cs)处理托盘、快捷键和鼠标位置。[交互逻辑](wallpaper/controls.js)控制手势、笑声节拍和动作冷却。[飞行镜头](wallpaper/flight.js)、[奶蛙模型](wallpaper/naiwa.js)和[火星轨迹](wallpaper/wake.js)由 WebGL 2 实时绘制。调试时可打开 `wallpaper/index.html?frame=1.2&dive` 查看捧腹姿势。
+
+可选测试使用 `node tests/controls.cjs`。另有 `node tests/browser.cjs` 检查离线渲染和交互，需要 Playwright 和 Chrome。
 
 ## 使用范围与鸣谢
 
-**源码公开，禁止商用。** 欢迎个人使用、学习和非商业改编。请保留署名、许可及素材说明。禁止出售壁纸、收费代装、付费打包分发或用于商业推广。具体范围见 [LICENSE](LICENSE) 和 [素材与既有代码说明](wallpaper/NOTICE.md)。
+**源码公开，仅供非商业使用。** 请保留署名、许可和素材说明。禁止出售、收费代装、付费打包或用于商业推广。具体范围见 [LICENSE](LICENSE) 和 [素材来源与既有许可](wallpaper/NOTICE.md)。
 
-奶蛙的滑翔姿势改自 [gyz6666 的奶蛙曲面修整版](https://github.com/gyz6666/naiwa-static-model)，远景来自[《追风少年》](https://haowallpaper.com/homeViewLook/17497149466856832)。感谢 [Lively Wallpaper](https://github.com/lively-community/lively) 提供桌面运行环境。
+奶蛙模型来自 [gyz6666 的奶蛙曲面修整版](https://github.com/gyz6666/naiwa-static-model)，远景来自[《追风少年》](https://haowallpaper.com/homeViewLook/17497149466856832)。笑声截自 [yugh6（握石竹）的 Naiwa 桌宠](https://github.com/yugh6/Naiwa) 原视频音轨，随附[非商业许可](wallpaper/LAUGH-LICENSE.txt)。
 
 ## 请作者喝杯咖啡
 

@@ -4,11 +4,7 @@ const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,depth:true,power
 if(!gl) throw new Error('WebGL 2 is required for the landscape.');
 const samplers=['noiseMap','horizon','castShadow','foliage','paint','lightDepth','frameColor'];
 const frequencies=[.0207,.00911,.0381,.0417,.01963,.0837,.00951,.0264,.0521,.01077,.0355,.081];
-if(movieLoop){
-  for(let i=0;i<frequencies.length;i++){
-    frequencies[i]=Math.round(frequencies[i]/waveNumber)*waveNumber;
-  }
-}
+
 const offsets=[.6,3.35,1.7,.48,4.04,.45,1.2,2.25,.4,2.3,.96,5.1];
 const scales=[.00625,.021,.054,.053,.192,.008,.45,.075,.00075];
 let randomSeed=978131;
@@ -133,30 +129,12 @@ function resize(){
   gl.viewport(0,0,canvas.width,canvas.height);
   wake.resize();
 }
+const pilot=new Pilot();
 function viewAt(t){
-  // Integrate the speed boost over each dive. Position and velocity stay
-  // continuous at the period boundary, even during an all-day session.
-  const cycle=movieLoop?loopSeconds:15.6, lap=Math.floor(t/cycle), local=t-lap*cycle;
-  if(movieLoop)t=local;
-  const clamp=x=>Math.max(0,Math.min(1,x));
-  const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
-  const ease=x=>{x=clamp(x);return x*x*x*(10+x*(6*x-15))};
-  const u=clamp((local-4.45)/3.7);
-  const up=smooth((local-1.65)/2.95);
-  const glide=up*(1-ease(u));
-  const dive=Math.sin(Math.PI*u)**2;
-  const recovery=smooth((local-7.0)/1.1)*(1-smooth((local-8.1)/1.85));
-  const roll=4*Math.PI*ease(u);
-  // Match both the value and velocity of each secondary motion at the cut.
-  const blend=movieLoop?ease((t-2)/7.6):0;
-  function oscillate(frequency,offset=0){
-    const angle=t*frequency+offset;
-    const current=Math.sin(angle);
-    return movieLoop?current+blend*(Math.sin(angle-loopSeconds*frequency)-current):current;
-  }
-  const cruise=movieLoop?2*Math.PI/loopSeconds:.54;
-  const distanceBoost=(movieLoop?0:lap)+u-Math.sin(2*Math.PI*u)/(2*Math.PI);
-  const travel=t*20.6+3.2*Math.sin(t*cruise)+30.5*distanceBoost;
+  const motion=stunt(t-pilot.started);
+  const {dive,glide,recovery,laugh,bob,roll}=motion;
+  const oscillate=(f,offset=0)=>Math.sin(t*f+offset);
+  const travel=t*20.6+3.2*Math.sin(t*.54)+pilot.distance;
   const phases=frequencies.map((frequency,i)=>travel*frequency+offsets[i]);
   const wave=(i,z=0)=>Math.sin(phases[i]+frequencies[i]*z);
   const trail=z=>5.8*wave(0,z)+10.5*wave(1,z)+2.1*wave(2,z);
@@ -166,12 +144,11 @@ function viewAt(t){
   const bank=.391+.042*oscillate(.49,.23)+.031*oscillate(.88)+.015*wave(0)-.122*glide+.08*dive-.067*recovery;
   const cameraPitch=.309+.014*oscillate(.65)-.35*(crest(17)-crest(-5))/22+.041*glide+.196*dive-.066*recovery;
   const height=3.17+.16*oscillate(.89)+.17*oscillate(.306,.34)+11.8*glide-.19*recovery;
-  const heat=smooth((local-4.54)/1.16)*(1-smooth((local-6.99)/1.32));
-  const data={roll,dive,glide,recovery,heat,
+  const data={...motion,
     aspect:canvas.width/canvas.height,travel:travel%4096,clockTime:t%628.318530717959,
     phase:new Float32Array(phases.flatMap(a=>[Math.sin(a),Math.cos(a)])),
-    cells:new Float32Array(rowLengths.flatMap((length,index)=>{
-      const row=movieLoop?travel*rowsPerLoop[index]/loopDistance:travel/length;
+    cells:new Float32Array(rowLengths.flatMap(length=>{
+      const row=travel/length;
       return [Math.floor(row)%8388608,row%1];
     })),
     scroll:new Float32Array(scales.flatMap((s,i)=>[0,(travel*s)%(i<3?256:(i===3?50:i===4?100:1))])),
@@ -185,6 +162,21 @@ function viewAt(t){
     yaw:.095+.056*oscillate(.464)+.047*oscillate(.815,.7),
     stride:oscillate(1.504,.936),breeze:oscillate(9.56),cloudDrift:oscillate(.038)
   };
+  const {aspect,beat,wing}=data;
+  const fit=Math.min(1,aspect*1.27)*(1-.19*pilot.weight*(1-laugh));
+  const cruiseX=-.19*smooth((aspect-.74)/.88)+.092*Math.sin(.39*t)+.056*Math.sin(.73*t);
+  const cruiseY=.046*Math.sin(.76*t)+.031*Math.sin(.34*t+.7);
+  const steering=Math.max(-.45,Math.min(.45,pilot.vx*.23));
+  data.bodyTwist=Math.PI+roll+(1-laugh)*(data.rollBody+.045*wing+steering)+laugh*.075*wing;
+  data.bodyLean=(-.56-.035*beat-.109*dive+.067*recovery)*(1-laugh)+laugh*.06+.19*bob;
+  data.bodyTilt=(-.267-data.yaw+.032*wing+.078*glide-.19*dive-steering)*(1-laugh)
+    +laugh*(.91*bank+.09*Math.sin(t*6))+.064*bob;
+  data.bodyScale=(.108+.002*beat-.008*glide-.009*dive+.004*recovery+.030*laugh+.005*bob)*fit;
+  const bound=(v,m)=>Math.max(-m,Math.min(m,v));
+  const mx=Math.max(.01,aspect*.5-.335*fit);
+  const x=(cruiseX+data.drift*fit)*(1-.8*laugh)*(1-pilot.weight)+pilot.x*aspect*(1-.74*laugh);
+  const y=cruiseY*(1-laugh)*(1-pilot.weight)+data.lift+.083*glide-.047*dive+.031*bob-pilot.y*.86*(1-.86*laugh);
+  data.center=[bound(x,mx),bound(y,.5-(.336+.036*laugh)*fit)];
   return data;
 }
 function render(t){
@@ -205,26 +197,76 @@ function render(t){
   gl.clear(gl.DEPTH_BUFFER_BIT);
   flier.draw(data);
 }
-const sample=new URLSearchParams(location.search).get('frame');
+const params=new URLSearchParams(location.search);
+const sample=params.get('frame');
 let elapsed=Number.isFinite(Number(sample))?Number(sample):0;
-let previous=0, paused=false, animationId=0;
+if(params.has('dive'))pilot.started=0;
+let previous=0,animationId=0,hintTimeout;
+const host=window.chrome?.webview;
+const hint=document.getElementById('hint');
+const sound=new Audio('laugh.wav');
+sound.volume=.46;
+sound.preload='auto';
+function showHint(text){
+  hint.textContent=text;
+  clearTimeout(hintTimeout);
+  hintTimeout=setTimeout(()=>hint.textContent='',2800);
+}
 function syncPlayback(){
   cancelAnimationFrame(animationId);
   previous=0;
-  if(!paused && !document.hidden && sample===null && document.body.dataset.loaded){
+  if(!pilot.paused&&!document.hidden&&sample===null&&document.body.dataset.loaded){
     animationId=requestAnimationFrame(update);
-  }
+    if(!pilot.muted&&pilot.soundPlayed&&elapsed-pilot.started<3.65)playLaugh();
+  }else sound.pause();
 }
-function livelyWallpaperPlaybackChanged(data){
-  const playback=typeof data==='string'?JSON.parse(data):data;
-  paused=(playback?.IsPaused ?? playback?.State)===true;
-  syncPlayback();
+function playLaugh(){
+  sound.currentTime=Math.max(0,elapsed-pilot.started-.65);
+  sound.play().catch(e=>{
+    if(e.name!=='AbortError')showHint('声音未播放，请先点一下预览画面');
+  });
+}
+function command(key){
+  switch(key){
+    case 'dive':pilot.dive(elapsed);break;
+    case 'follow':
+      pilot.follow=!pilot.follow;
+      pilot.pointer=null;pilot.history.length=0;
+      showHint(pilot.follow?'跟随鼠标 · 快速下划触发大笑':'自由飞行');break;
+    case 'mute':
+      pilot.muted=!pilot.muted;
+      if(pilot.muted)sound.pause();
+      showHint(pilot.muted?'已静音':'笑声已开启');break;
+    case 'pause':
+      pilot.paused=!pilot.paused;
+      pilot.history.length=0;
+      syncPlayback();
+      showHint(pilot.paused?'飞行已暂停':'继续飞行');break;
+  }
+  host?.postMessage({follow:pilot.follow,muted:pilot.muted,paused:pilot.paused});
+}
+if(host)host.addEventListener('message',({data})=>{
+  if(data.type==='pointer')pilot.move(data.x,data.y,performance.now(),elapsed);
+  else if(data.type==='init'){
+    pilot.muted=data.muted;pilot.follow=data.follow;
+  }else command(data.type);
+});
+if(!params.has('desktop')){
+  document.addEventListener('pointermove',e=>pilot.move(e.clientX/innerWidth,e.clientY/innerHeight,performance.now(),elapsed));
+  document.addEventListener('click',()=>command('dive'));
+  document.addEventListener('keydown',e=>{
+    if(e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;
+    const action={KeyF:'follow',Space:'dive',KeyM:'mute',KeyP:'pause'}[e.code];
+    if(action){e.preventDefault();command(action);}
+  });
 }
 function update(now){
   animationId=requestAnimationFrame(update);
-  if(!movieLoop&&previous&&now-previous<11.8)return;
-  if(previous)elapsed+=Math.min((now-previous)*.001,.08);
+  if(previous&&now-previous<15)return;
+  const dt=previous?Math.min((now-previous)*.001,.25):0;
   previous=now;
+  elapsed+=dt;
+  if(pilot.step(elapsed,dt))playLaugh();
   render(elapsed);
 }
 canvas.addEventListener('webglcontextlost',event=>event.preventDefault());
@@ -233,8 +275,10 @@ loadImage(textures.horizon).then(mountains=>{
   texture(1,mountains,false);
   resize();
   render(elapsed);
-  window.addEventListener('resize',()=>{ resize(); render(elapsed); });
+  window.addEventListener('resize',()=>{ resize();render(elapsed); });
   document.addEventListener('visibilitychange',syncPlayback);
   document.body.dataset.loaded='true';
+  if(!params.has('desktop')&&sample===null)showHint('F 跟随鼠标　空格 下坠大笑　M 静音　P 暂停');
+  host?.postMessage('ready');
   syncPlayback();
 });

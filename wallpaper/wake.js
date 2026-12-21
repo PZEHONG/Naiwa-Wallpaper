@@ -6,26 +6,26 @@ function jointOnScreen(d, joint) {
   const side=(joint&1)?1:-1, hand=joint<2;
   let x=side*(hand?2.79:.65),y=hand?2.94:.125,z=hand?.17:.08;
   function turn(a,b,r){return [Math.cos(r)*a-Math.sin(r)*b,Math.sin(r)*a+Math.cos(r)*b]}
-  if(hand){
+  if(hand&&d.folded){
+    x=.56*side;y=2.69;z=1.32-.08*d.press;
+  }else if(hand){
     const sweep=side*(.100+.054*d.wing-.49*d.dive+.043*d.beat+.09*d.recovery);
     const rise=side*(.025+.081*d.beat-.18*d.dive)+.068*d.stride;
     x-=side*.97; y-=3.25;
     [x,y]=turn(x,y,sweep); [x,z]=turn(x,z,rise);
     x+=side*.97; y+=3.25;
   }else{
-    const kick=side*(-.275+.13*d.stride)+.063*d.beat-.06;
+    const kick=side*(-.275+.13*d.stride)+.063*d.beat-.06+d.folded*(.29*side+.36*d.bob);
     [y,z]=turn(y-1.26,z,kick);
     [x,y]=turn(x-.64*side,y-.09,side*(.041+.058*d.wing));
     x+=.64*side;y+=1.35;
   }
   y-=2.527;
-  [x,z]=turn(x,z,Math.PI+d.roll+d.rollBody+.045*d.wing);
-  [y,z]=turn(y,z,-.56-.035*d.beat-.109*d.dive+.067*d.recovery);
-  [x,y]=turn(x,y,-.267-d.yaw+.032*d.wing+.078*d.glide-.19*d.dive-.91*d.bank);
-  const fit=Math.min(1,d.aspect*1.27);
-  const u=Math.max(0,Math.min(1,(d.aspect-.74)/.88));
-  const s=(.108+.002*d.beat-.008*d.glide-.009*d.dive+.004*d.recovery)*fit/(1-.055*z);
-  return [-.318*u*u*(3-2*u)+d.drift*fit+s*x,-.008+d.lift+s*y];
+  [x,z]=turn(x,z,d.bodyTwist);
+  [y,z]=turn(y,z,d.bodyLean);
+  [x,y]=turn(x,y,d.bodyTilt-.91*d.bank);
+  const s=d.bodyScale/(1-.055*z);
+  return [d.center[0]+s*x,d.center[1]+s*y];
 }
 
 const sweepFragment=`
@@ -141,6 +141,9 @@ function createWake(gl,pipeline,flat){
   const tails=pipeline(fireVertex,fireFragment);
   const sparks=pipeline(emberVertex,emberFragment);
   const tape=grid(1,74),tracks=new Float32Array(304);
+  // Record actual input-driven poses. Re-evaluating the flight path would
+  // incorrectly apply today's pointer position to every older spark.
+  const history=[];
   const surface=gl.createTexture();
   gl.activeTexture(gl.TEXTURE6);
   gl.bindTexture(gl.TEXTURE_2D,surface);
@@ -149,6 +152,7 @@ function createWake(gl,pipeline,flat){
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   return {
     resize(){
+      history.length=0;
       gl.activeTexture(gl.TEXTURE6);
       gl.bindTexture(gl.TEXTURE_2D,surface);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB8,canvas.width,canvas.height,0,gl.RGB,gl.UNSIGNED_BYTE,null);
@@ -159,11 +163,19 @@ function createWake(gl,pipeline,flat){
       gl.bindTexture(gl.TEXTURE_2D,surface);
       gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,canvas.width,canvas.height);
       blur(data,flat);
+      if(history.length&&history[0].time>=t)history.shift();
+      history.unshift({time:t,joints:[0,1,2,3].map(id=>jointOnScreen(data,id))});
+      while(history.length>2&&history[history.length-2].time<t-.83)history.pop();
       if(data.heat>.001){
+        let index=0;
         for(let j=0;j<38;j++){
-          const a=j/37,d=viewAt(t-a*.83);
+          const a=j/37,time=t-a*.83;
+          while(index+1<history.length&&history[index+1].time>time)index++;
+          const current=history[index],last=history[index+1]||current;
+          const f=last===current?0:(current.time-time)/(current.time-last.time);
           for(let id=0;id<4;id++){
-            const [x,y]=jointOnScreen(d,id);
+            const [x0,y0]=current.joints[id], [x1,y1]=last.joints[id];
+            const x=x0+(x1-x0)*f,y=y0+(y1-y0)*f;
             const k=2*(id*38+j);
             tracks[k]=x-a*(.55+.32*data.dive);
             tracks[k+1]=y-a*(.44+.13*data.dive)-.073*a*a;

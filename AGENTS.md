@@ -1,21 +1,9 @@
-# 安装奶蛙动态壁纸
+# 安装奶蛙 2.0
 
-当用户要求安装或启用奶蛙壁纸时，使用 Windows 当前用户的 Lively Wallpaper，在主屏幕启用实时 WebGL 版本。
+仅在用户要求安装或启用时，使用独立应用。无需安装 Lively Wallpaper，也不要更改其他壁纸软件的设置。
 
-1. 已有完整仓库时，直接进入含有 `install.ps1` 和 `wallpaper` 的目录。只有本页面链接时，在新的临时目录里执行下方命令。没有 Git 时可下载[源码 ZIP](https://github.com/PZEHONG/Naiwa-Wallpaper/archive/refs/heads/main.zip)，解压后进入 `Naiwa-Wallpaper-main`。
+1. 目标环境为 Windows 10 或 11 x64，需有 Microsoft Edge WebView2 运行时和 WebGL 2。下载 [v2.0.0 便携包](https://github.com/PZEHONG/Naiwa-Wallpaper/releases/download/v2.0.0/Naiwa-Wallpaper.zip)，完整解压到当前用户的独立目录。保留 DLL、wallpaper 子目录和许可文件。若从源码构建，阅读并运行 [build.ps1](build.ps1)，产物在 `dist\Naiwa-Wallpaper`。
+2. 若程序已运行，先检查托盘和主屏，避免重复启动。首次验证可以执行 `Naiwa.exe --check`。它会短暂挂到主屏，静音测试渲染和声音进度，随后退出。确认退出码为 0 且 `%LOCALAPPDATA%\NaiwaWallpaper\check.log` 最后一行为 PASS。
+3. 要启用壁纸，正常启动 `Naiwa.exe`，检查托盘图标和主屏实际画面。若只出现预览窗口，说明没有成功挂到桌面，向用户说明实际状态。快捷键、退出方法、依赖与故障排查见 [README.md](README.md)。
 
-   ```powershell
-   git clone --depth 1 https://github.com/PZEHONG/Naiwa-Wallpaper.git
-   Set-Location -LiteralPath .\Naiwa-Wallpaper
-   ```
-
-2. 阅读本地 [install.ps1](install.ps1)，用 Windows PowerShell 运行。若用户已同意在缺少 Lively 时安装它，保留下方的 `-InstallLively`。该选项只在找不到 Lively 时调用 WinGet 安装 `rocksdanister.LivelyWallpaper`。如果 Lively 装在自定义路径，可用 `-LivelyPath` 指定本机的 `Lively.exe`。
-
-   ```powershell
-   powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\install.ps1 -InstallLively
-   ```
-
-3. 脚本会校验文件、安装到 Lively 配置的图库、调用 `setwp` 并检查 `WallpaperLayout.json`。确认退出码为 0 且输出 `Verified active wallpaper`，再向用户报告结果和安装目录。重复安装同一版会复用已验证的文件。
-4. 初次启动若出现引导窗口，完成 Lively 引导后重试。若为微软商店版、系统限制脚本运行或命令行不可用，下载 [Lively 壁纸包](https://github.com/PZEHONG/Naiwa-Wallpaper/releases/latest/download/Naiwa-Wallpaper.zip)，用 Lively 的“添加壁纸”打开该 ZIP，选择“奶蛙 · 星火俯冲 · 连续飞行”，核实主屏的活动壁纸。无法验证时说明实际状态。
-
-壁纸免费，安装不涉及支付。
+壁纸免费，无需支付。

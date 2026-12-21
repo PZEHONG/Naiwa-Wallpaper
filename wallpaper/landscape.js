@@ -1,30 +1,22 @@
 'use strict';
-// The offline movie travels 206 m at cruise speed plus 30.5 m in the dive.
-const movieLoop = document.documentElement.hasAttribute('data-loop') ||
-  new URLSearchParams(location.search).has('loop');
-const loopSeconds = 10;
-const loopDistance = 20.6 * loopSeconds + 30.5;
 const rowLengths = [.56, 1.48, 3.35];
-const rowsPerLoop = rowLengths.map(length => Math.round(loopDistance / length));
-const waveNumber = 2 * Math.PI / loopDistance;
 const globals = `#version 300 es
 precision highp float;
 precision highp int;
 uniform sampler2D noiseMap, horizon, castShadow, foliage, paint;
 uniform float aspect, travel, clockTime, bank, cameraPitch, heading, cameraX, cameraHeight, clearance;
 uniform float rollBody, lift, drift, beat, wing, breeze, look, stride, cloudDrift, pitch, yaw;
-uniform float roll, dive, glide, recovery;
+uniform float roll, dive, glide, recovery, laugh, press, folded, bob;
+uniform vec2 center;
+uniform float bodyScale, bodyTwist, bodyLean, bodyTilt;
 uniform vec2 cells[3];
 uniform vec2 scroll[9];
 uniform vec2 phase[12];
 const float focal=.87;
 const float grade=.315;
 const vec3 air=vec3(.48,.69,.823);
-const bool movieLoop=${movieLoop};
-const float loopDistance=${loopDistance.toFixed(6)};
 mat2 spin(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
 float wave(int i,float z,float f){
-  if(movieLoop) f=round(f*loopDistance/6.28318530718)*6.28318530718/loopDistance;
   return dot(phase[i],vec2(cos(z*f),sin(z*f)));
 }
 vec3 rotateView(vec3 p){
@@ -43,18 +35,10 @@ vec2 unroll(vec2 uv){
 float sat(float a){return clamp(a,0.,1.);}
 vec4 noiseAt(vec2 p){return textureLod(noiseMap,(p+.5)/256.,0.);}
 vec4 terrainNoise(vec2 p,int i,float scale){
-  if(!movieLoop) return noiseAt(p*scale+scroll[i]);
-  // Blend noise samples in world space so the ground stays fixed as it passes.
-  float z=mod(p.y+travel,loopDistance);
-  float weight=smoothstep(.18,.88,z/loopDistance);
-  return mix(noiseAt(vec2(p.x,z)*scale),
-             noiseAt(vec2(p.x,z-loopDistance)*scale),weight);
+  return noiseAt(p*scale+scroll[i]);
 }
 vec2 paintUV(vec2 p,int i,float base,vec2 stretch){
-  if(!movieLoop) return (p*base+scroll[i])*stretch;
-  vec2 scale=base*stretch;
-  scale.y=round(scale.y*loopDistance)/loopDistance;
-  return (p+vec2(0.,travel))*scale;
+  return (p*base+scroll[i])*stretch;
 }
 float trail(float z){
   return 5.8*wave(0,z,.0207)+10.5*wave(1,z,.00911)+2.1*wave(2,z,.0381);
@@ -98,7 +82,7 @@ vec3 relativePoint(vec2 xz,float altitude){
 vec3 flierShade(vec2 xz){
   if(xz.y>12. || clearance>=12.)return vec3(1.);
   float altitude=max(0.,clearance-1.7);
-  vec2 ground=xz-vec2(cameraX-1.35+drift*3.,5.15)+altitude*vec2(.12,.11);
+  vec2 ground=xz-vec2(cameraX+center.x*4.2,5.15)+altitude*vec2(.12,.11);
   vec2 shadeUV=spin(-.20)*ground/3.46+.5;
   float penumbra=2.75+.29*altitude;
   float shade=textureLod(castShadow,shadeUV,penumbra).r;

@@ -3,3 +3,8 @@
 *.jpg binary
 *.webp binary
 *.ps1 text eol=crlf
+
+*.wav binary
+*.ico binary
+wallpaper/belly.js -diff
+wallpaper/model.js -diff
